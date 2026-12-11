@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Club Ad Tool</title>
+<meta name="claude:search" content="A phone-sized prototype for setting up a club event ad in three plain steps, then viewing progress, past ads and results from sample data. Nothing is paid or sent.">
+<style>
+:root{color-scheme:light;--bg:#f3f5ff;--card:#fff;--ink:#17194a;--mute:#555a80;--line:#c9cdea;--accent:#3d35d6;--on:#fff;--mark:#ffe45c;--err:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121330;--card:#1d1f45;--ink:#eef0ff;--mute:#b4b8de;--line:#43477a;--accent:#a9a4ff;--on:#12123a;--mark:#5a4d00;--err:#ffb4ab}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121330;--card:#1d1f45;--ink:#eef0ff;--mute:#b4b8de;--line:#43477a;--accent:#a9a4ff;--on:#12123a;--mark:#5a4d00;--err:#ffb4ab}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:420px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1{font-size:30px;line-height:1.2;margin:24px 0 4px}
+h2{font-size:18px;margin:24px 0 8px}
+p{margin:8px 0}
+.mute{color:var(--mute)}.err{color:var(--err);font-weight:600}
+button,input{font:inherit;color:inherit;min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px}
+input[type=text],input[type=date]{width:100%}
+label{display:block;margin:16px 0 4px;font-weight:600}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:disabled{opacity:.4;cursor:default}
+.link{border:0;background:none;color:var(--accent);text-decoration:underline;padding:0}
+.go{width:100%;margin-top:24px;background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.back{width:100%;margin-top:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+img{display:block;max-width:100%;max-height:260px;margin:12px 0;border-radius:10px}
+img.small{max-height:100px}
+.big{background:var(--mark);padding:12px;border-radius:10px;font-size:20px;font-weight:700}
+dt{color:var(--mute)}dd{margin:0 0 12px;font-weight:600;overflow-wrap:anywhere}
+li{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+ul{list-style:none;padding:0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const S={step:1,view:'flow',tab:0,name:'',date:'',poster:'',fileErr:false,campus:null,days:[],budget:null,started:false,full:false};
+const EST=[[1200,2400,3600,4800,6000],[900,2200,3800,5500,7200]];
+const CAMPUS=['My campus','My campus + nearby schools'];
+const RES={100:[41,5],200:[76,11],300:[113,19],400:[142,24],500:[168,27]};
+const PAST=[['Talk','10/27, 10/28',100,5],['Photo walk','10/12, 10/14, 10/16',200,9],['Welcome tea','9/8, 9/9, 9/10',300,14]];
+const app=document.getElementById('app');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=s=>new Date(s+'T00:00');
+const md=s=>(day(s).getMonth()+1)+'/'+day(s).getDate();
+const wmd=s=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day(s).getDay()]+' '+md(s);
+const num=n=>n.toLocaleString('en-US');
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const past=()=>S.date!==''&&S.date<iso(new Date());
+function allowed(){const out=[],d=new Date();for(let i=0;i<14&&iso(d)<S.date;i++){out.push(iso(d));d.setDate(d.getDate()+1)}return out}
+const est=()=>EST[S.campus][S.budget/100-1];
+const ready=()=>S.step===1?S.name.trim()!==''&&S.date!==''&&!past():S.step===2?S.campus!==null&&S.days.length>0&&S.budget!==null:true;
+const btn=(act,val,text,on,cls='')=>`<button type="button" class="${cls}" data-a="${act}" data-v="${val}"${on===undefined?'':` aria-pressed="${on}"`}>${text}</button>`;
+const poster=cls=>S.poster?`<img class="${cls}" src="${S.poster}" alt="Your poster">`:'<p class="mute">No poster chosen</p>';
+
+function flow(){
+ const t=[['Your event','Tell us about your event'],['Your ad','Who, which days, how much'],['Review','Check it, then start']][S.step-1];
+ let h=`<p class="mute">Step ${S.step}/3</p><h1>${t[0]}</h1><p>${t[1]}</p>`;
+ if(S.step===1){
+  h+=`<label for="name">Event name</label><input id="name" type="text" value="${esc(S.name)}">
+  <label for="date">Event date</label><input id="date" type="date" min="${iso(new Date())}" value="${S.date}">
+  <p class="err" id="dateErr">${past()?'That date has passed':''}</p>
+  <input id="file" type="file" accept="image/*" hidden>
+  ${btn('file','',S.poster?'Change poster':'Choose poster')}
+  ${S.fileErr?'<p class="err">Please choose an image file</p>':''}${poster('')}`;
+ }else if(S.step===2){
+  const a=allowed();
+  h+=`<h2>Who sees it?</h2><div class="row">${CAMPUS.map((c,i)=>btn('campus',i,c,S.campus===i)).join('')}</div>
+  <h2>Which days?</h2><div class="row">${a.map(d=>btn('day',d,wmd(d),S.days.includes(d))).join('')}</div>
+  ${a.length?'':'<p class="err">No days left before the event</p>'}${S.full?'<p class="err">Pick up to 7 days</p>':''}
+  <h2>How much to spend?</h2><div class="row">${[100,200,300,400,500].map(b=>btn('budget',b,'NT$'+b,S.budget===b)).join('')}</div>
+  <p class="big">${S.campus!==null&&S.budget?`About ${num(est())} students will see it`:'Pick a campus and budget to see an estimate'}</p>`;
+ }else{
+  h+=`<dl><dt>Event</dt><dd>${esc(S.name)}</dd><dt>Date</dt><dd>${wmd(S.date)}</dd><dt>Who sees it</dt><dd>${CAMPUS[S.campus]}</dd><dt>Budget</dt><dd>NT$${S.budget}</dd><dt>Run days</dt><dd>${S.days.map(md).join(', ')}<br>${S.days.length} days in total</dd></dl>${poster('small')}<p class="big">You will spend at most NT$${S.budget}, never more.</p>`;
+ }
+ h+=`<button type="button" class="go" data-a="next"${ready()?'':' disabled'}>${S.step===3?'Start ad':'Next'}</button>`;
+ if(S.step>1)h+=btn('back','','Back',undefined,'back');
+ return h;
+}
+
+function overview(){
+ let h=`<h1>Ad overview</h1><div class="row">${['Current progress','Past ads','Results'].map((t,i)=>btn('tab',i,t,S.tab===i)).join('')}</div>`;
+ if(S.tab===1)h+=`<ul>${PAST.map(p=>`<li><strong>${p[0]}</strong><br>${p[1]}<br>NT$${p[2]}<br>${p[3]} sign-ups</li>`).join('')}</ul>`;
+ else if(!S.started)h+='<p>No ad is running yet.</p>';
+ else if(S.tab===0){
+  const D=S.days.length;
+  h+=`<p class="mute">Progress at the end of day 1</p><p class="big">Spent NT$${Math.floor(S.budget/D)} of NT$${S.budget}</p><p class="big">${D-1} days left</p><p class="big">${num(Math.floor(est()/D))} students have seen it</p>`;
+ }else{
+  const r=RES[S.budget];
+  h+=`<p class="big">${r[1]} people signed up from this ad</p><p>${r[0]} people clicked</p><p>Spent NT$${S.budget}</p><p class="mute">Results after the ad ends</p><p class="mute">Before the ad, 17 people had signed up.</p><p class="mute">Only sign-ups that came through the ad link are counted.</p>`;
+ }
+ if(!S.started)h+=btn('back','','Back',undefined,'back');
+ return h;
+}
+
+function render(){app.innerHTML=`<header><strong>Club Ad Tool</strong>${btn('overview','','Ad overview',undefined,'link')}</header>`+(S.view==='flow'?flow():overview())}
+
+let locked=0;
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ const a=b.dataset.a,v=b.dataset.v;
+ if(a==='file')return document.getElementById('file').click();
+ if((a==='next'||a==='back')&&Date.now()<locked)return;
+ if(a!=='day')S.full=false;
+ if(a==='next'){
+  locked=Date.now()+500;
+  if(!ready())return render();
+  if(S.step<3){S.step++;S.days=S.days.filter(d=>allowed().includes(d))}
+  else{S.started=true;S.view='overview';S.tab=0}
+ }
+ if(a==='back'){if(S.view==='overview')S.view='flow';else S.step--}
+ if(a==='overview'){S.view='overview';S.tab=0}
+ if(a==='tab')S.tab=+v;
+ if(a==='campus')S.campus=+v;
+ if(a==='budget')S.budget=+v;
+ if(a==='day'){
+  S.full=false;
+  if(S.days.includes(v))S.days=S.days.filter(d=>d!==v);
+  else if(S.days.length<7)S.days=[...S.days,v].sort();
+  else S.full=true;
+ }
+ render();
+ if(a==='next'||a==='overview')scrollTo(0,0);
+});
+app.addEventListener('input',e=>{
+ if(e.target.id!=='name'&&e.target.id!=='date')return;
+ S[e.target.id]=e.target.value;
+ if(e.target.id==='date'){S.days=S.days.filter(d=>allowed().includes(d));document.getElementById('dateErr').textContent=past()?'That date has passed':''}
+ app.querySelector('.go').disabled=!ready();
+});
+app.addEventListener('change',e=>{
+ if(e.target.id!=='file'||!e.target.files[0])return;
+ const f=e.target.files[0],r=new FileReader();
+ const fail=()=>{S.fileErr=true;render()};
+ if(!f.type.startsWith('image/'))return fail();
+ r.onload=()=>{const i=new Image();i.onload=()=>{S.poster=r.result;S.fileErr=false;render()};i.onerror=fail;i.src=r.result};
+ r.readAsDataURL(f);
+});
+render();
+</script>
+</body>
+</html>
